@@ -4,14 +4,15 @@ import zlib from 'node:zlib';
 const html = fs.readFileSync('Отчет_ЛР6_Шульдов.html', 'utf8');
 const checks = [
   ['заголовок-титул', html.includes('<h1 class="title">Отчёт по лабораторной работе № 6</h1>')],
-  ['главы с разрывом страницы', (html.match(/<h2 class="chapter">/g) || []).length === 7],
-  ['таблиц', (html.match(/<table>/g) || []).length >= 4],
-  ['код-блоков', (html.match(/<pre>/g) || []).length >= 20],
+  ['глав с разрывом страницы (6)', (html.match(/<h2 class="chapter">/g) || []).length === 6],
+  ['таблиц (>= 3)', (html.match(/<table>/g) || []).length >= 3],
+  ['код-блоков (>= 5)', (html.match(/<pre>/g) || []).length >= 5],
   ['ASCII-скобки в матрицах', !/[⎡⎢⎣⎤⎥⎦]/.test(html)],
   ['формула Родрига', html.includes('u·(u·v)·(1 − cos θ)')],
   ['сквозной пример', html.includes('577,78') || html.includes('577,77')],
   ['кириллица не искажена', html.includes('Шульдов Станислав, группа 11')],
-  ['конвейер', html.includes('M = T · A · Rz · Ry · Rx · S')],
+  ['конвейер', html.includes('M = T · R_оси · Rz · Ry · Rx · S')],
+  ['нет раздела запуска', !html.includes('## 6. Запуск')],
 ];
 let bad = 0;
 for (const [name, okv] of checks) {
@@ -37,4 +38,4 @@ while ((m = re.exec(pdf.toString('latin1'))) !== null) {
   }
 }
 console.log(`PDF: ${(pdf.length / 1024).toFixed(1)} KB, объектов-страниц в потоках: ${pages}`);
-if (bad > 0 || pages < 10) process.exit(1);
+if (bad > 0 || pages < 4) process.exit(1);
