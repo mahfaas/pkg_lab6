@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каркасная 3D-модель буквы «Ш» — Лабораторная работа 6</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Трёхмерная каркасная модель буквы «Ш»</h1>
+  <div class="subtitle">Лабораторная работа 6 (6a — построение и визуализация, 6b — трёхмерные преобразования) · вариант — первая буква фамилии: «Ш» (Шульдов)</div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="scene" class="active">Сцена</button>
+  <button data-tab="docs">Справка</button>
+</nav>
+
+<main>
+  <aside id="sidebar">
+    <section class="panel">
+      <h2>Перенос</h2>
+      <div class="ctrl"><label>Tx: <output id="txOut">0</output></label><input type="range" id="tx" min="-8" max="8" step="0.1" value="0"></div>
+      <div class="ctrl"><label>Ty: <output id="tyOut">0</output></label><input type="range" id="ty" min="-8" max="8" step="0.1" value="0"></div>
+      <div class="ctrl"><label>Tz: <output id="tzOut">0</output></label><input type="range" id="tz" min="-8" max="8" step="0.1" value="0"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Масштабирование</h2>
+      <label class="check"><input type="checkbox" id="uniformScale" checked> Связать оси (пропорционально)</label>
+      <div class="ctrl"><label>Sx: <output id="sxOut">1,00</output></label><input type="range" id="sx" min="0.1" max="2.5" step="0.05" value="1"></div>
+      <div class="ctrl"><label>Sy: <output id="syOut">1,00</output></label><input type="range" id="sy" min="0.1" max="2.5" step="0.05" value="1"></div>
+      <div class="ctrl"><label>Sz: <output id="szOut">1,00</output></label><input type="range" id="sz" min="0.1" max="2.5" step="0.05" value="1"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Вращение вокруг координатных осей</h2>
+      <div class="ctrl"><label>α вокруг X: <output id="axOut">0°</output></label><input type="range" id="ax" min="0" max="360" step="1" value="0"></div>
+      <div class="ctrl"><label>α вокруг Y: <output id="ayOut">0°</output></label><input type="range" id="ay" min="0" max="360" step="1" value="0"></div>
+      <div class="ctrl"><label>α вокруг Z: <output id="azOut">0°</output></label><input type="range" id="az" min="0" max="360" step="1" value="0"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Вращение вокруг произвольной оси</h2>
+      <label class="field">Ось (проходит через центр объекта)
+        <select id="axisPreset">
+          <option value="x">Ось X — (1, 0, 0)</option>
+          <option value="y">Ось Y — (0, 1, 0)</option>
+          <option value="z" selected>Ось Z — (0, 0, 1)</option>
+          <option value="dxy">Диагональ грани XY — (1, 1, 0)</option>
+          <option value="dxz">Диагональ грани XZ — (1, 0, 1)</option>
+          <option value="dyz">Диагональ грани YZ — (0, 1, 1)</option>
+          <option value="main">Пространственная диагональ — (1, 1, 1)</option>
+          <option value="alt">Пространственная диагональ — (1, −1, 1)</option>
+        </select>
+      </label>
+      <div class="ctrl"><label>Угол θ: <output id="aaOut">0°</output></label><input type="range" id="aa" min="0" max="360" step="1" value="0"></div>
+      <div class="ctrl"><label>Скорость автовращения: <output id="speedOut">60°/с</output></label><input type="range" id="speed" min="5" max="240" step="5" value="60"></div>
+      <label class="check"><input type="checkbox" id="animate"> Автовращение вокруг оси</label>
+      <label class="check"><input type="checkbox" id="showAxis" checked> Показывать ось на сцене</label>
+    </section>
+
+    <section class="panel">
+      <h2>Проекция</h2>
+      <label class="field">Тип проекции
+        <select id="projection">
+          <option value="ortho">Параллельная (ортографическая)</option>
+          <option value="persp" selected>Центральная (перспективная)</option>
+        </select>
+      </label>
+      <div class="ctrl"><label>Дистанция наблюдателя d: <output id="distOut">10</output></label><input type="range" id="dist" min="4" max="40" step="0.5" value="10"></div>
+      <div class="hint">Наблюдатель находится в точке (0, 0, −d), картинная плоскость — z = 0. При параллельной проекции d не используется.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Отображение</h2>
+      <label class="check"><input type="checkbox" id="showAxes" checked> Оси координат</label>
+      <label class="check"><input type="checkbox" id="showVertices" checked> Вершины</label>
+      <label class="check"><input type="checkbox" id="depthCue" checked> Глубинное затухание цвета</label>
+      <div class="ctrl"><label>Масштаб вида: <output id="zoomOut">—</output> px/ед.</label><input type="range" id="zoom" min="5" max="120" step="1" value="40"></div>
+      <button id="resetTransforms" class="primary">Сбросить преобразования</button>
+      <button id="resetView" class="secondary">Начальный вид</button>
+    </section>
+  </aside>
+
+  <section id="content">
+    <div id="sceneView">
+      <div class="canvas-box"><canvas id="scene" class="scene"></canvas></div>
+      <div class="legend">
+        <span><i class="sw" style="background:#4da3ff"></i> рёбра модели</span>
+        <span><i class="sw" style="background:#7ee0a3"></i> вершины</span>
+        <span><i class="sw" style="background:#e0575d"></i> ось X</span>
+        <span><i class="sw" style="background:#63c98a"></i> ось Y</span>
+        <span><i class="sw" style="background:#5a8de0"></i> ось Z</span>
+        <span><i class="sw" style="background:#ffd27a"></i> ось вращения</span>
+      </div>
+      <div id="status">—</div>
+      <section class="panel matrix-panel">
+        <h2>Текущая матрица преобразования M = T · R<sub>ос</sub> · R<sub>z</sub> · R<sub>y</sub> · R<sub>x</sub> · S</h2>
+        <div id="matrixBox"></div>
+        <div class="hint">Матрица применяется справа налево: сначала масштабирование, затем повороты вокруг X, Y, Z, затем поворот вокруг выбранной произвольной оси (Родриг), затем перенос. Столбцовая конвенция: p′ = M·p.</div>
+      </section>
+    </div>
+
+    <div id="docsTab" hidden>
+      <h2>Справка</h2>
+      <h3>Каркасная модель</h3>
+      <p>Каркас (wireframe) — это множество вершин V и рёбер E, соединяющих их. Буква «Ш» задаётся плоским контуром из 12 вершин в плоскости XY, который выдавливается вдоль оси Z на глубину D: получается 24 вершины и 36 рёбер (12 контура лицевой грани, 12 контура задней, 12 соединительных). Скрытие невидимых линий не выполняется — это свойство каркасной модели.</p>
+      <h3>Однородные координаты</h3>
+      <p>Точка (x, y, z) дополняется четвёртой координатой w = 1: p = (x, y, z, 1)ᵀ. Тогда перенос становится умножением на матрицу, и вся цепочка преобразований — одним произведением матриц 4×4: p′ = M·p, где M = T · R<sub>ос</sub> · R<sub>z</sub> · R<sub>y</sub> · R<sub>x</sub> · S.</p>
+      <h3>Вращение вокруг произвольной оси</h3>
+      <p>Ось задаётся направлением u (|u| = 1) и проходит через центр объекта. Матрица строится по формуле Родрига: v′ = v·cos θ + (u×v)·sin θ + u·(u·v)·(1 − cos θ). В матричной форме (c = cos θ, s = sin θ, t = 1 − c):</p>
+      <pre>R = ⎡ t·ux²+c    t·uxuy−s·uz  t·uxuz+s·uy  0 ⎤
+    ⎢ t·uxuy+s·uz  t·uy²+c    t·uyuz−s·ux  0 ⎥
+    ⎢ t·uxuz−s·uy  t·uyuz+s·ux  t·uz²+c    0 ⎥
+    ⎣     0            0            0       1 ⎦</pre>
+      <h3>Проекции</h3>
+      <p>Параллельная (ортографическая): z отбрасывается — x′ = x, y′ = y. Центральная (перспективная): наблюдатель (0, 0, −d), картинная плоскость z = 0; из подобия треугольников x′ = x·d/(z + d), y′ = y·d/(z + d). В однородной форме матрица перспективы даёт w = 1 + z/d, и деление на w выполняется после умножения.</p>
+      <h3>Управление</h3>
+      <ul>
+        <li>перетаскивание холста — вращение вокруг X и Y (синхронно с ползунками);</li>
+        <li>колесо мыши — масштаб вида;</li>
+        <li>«Автовращение» — непрерывное вращение вокруг выбранной произвольной оси.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>Лабораторная работа 6 · каркасная модель буквы «Ш» · перенос, масштабирование, вращение вокруг произвольной оси · чистый HTML/CSS/JS, без зависимостей</footer>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

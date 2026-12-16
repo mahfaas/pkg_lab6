@@ -1,0 +1,9 @@
+{
+  "name": "wireframe-3d-letter-lab6",
+  "private": true,
+  "type": "module",
+  "description": "Каркасная 3D-модель буквы «Ш»: построение, визуализация и трёхмерные преобразования (перенос, масштабирование, вращение вокруг произвольной оси)",
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  }
+}
