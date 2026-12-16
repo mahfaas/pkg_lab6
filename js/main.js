@@ -34,6 +34,12 @@ const AXIS_LEN = 5.5;
 
 const model = buildLetterSh(LETTER_PARAMS);
 
+// Фиксированный видовой поворот сцены: без него камера смотрит строго вдоль
+// оси Z, и ось Z проецируется в точку (0, 0, z) → x' = y' = 0 при любом z.
+// Rx(-20°) — камера сверху, Ry(25°) — камера справа: классический вид «3/4».
+const VIEW_TILT = chain(rotationX(-20), rotationY(25));
+const W_EPS = 1e-3;
+
 const DEFAULTS = {
   tx: 0, ty: 0, tz: 0,
   sx: 1, sy: 1, sz: 1,
@@ -96,29 +102,55 @@ function projectionMatrix() {
   return st.projection === 'persp' ? perspectiveProjection(st.dist) : orthoProjection();
 }
 
-// Прогон точки через конвейер: (M — модельная матрица или null для мировых линий)
-// → проекция → перспективное деление → экранные координаты.
-function projectPoint(M, P, v) {
+// Прогон точки через конвейер: модельная матрица (или null для мировых линий)
+// → видовой поворот → проекция → перспективное деление → экранные координаты.
+function toView(M, v) {
   const world = M ? applyPoint(M, v) : v;
-  const h = applyHomogeneous(P, world);
-  if (h[3] <= 1e-9) return { clipped: true, z: world[2] };
+  return applyPoint(VIEW_TILT, world);
+}
+
+function screenFromH(h) {
   return {
-    clipped: false,
-    z: world[2],
     sx: cw / 2 + st.zoom * (h[0] / h[3]),
     sy: ch / 2 - st.zoom * (h[1] / h[3]),
   };
 }
 
-function screenLine(a, b, color, width, dash) {
-  if (a.clipped || b.clipped) return;
+// Ближнее отсечение отрезка: w линейно вдоль отрезка, поэтому конец с w ≤ eps
+// заменяется точкой с w = eps (параметрически) — отрезок не пропадает целиком.
+function projectSegment(P, va, vb) {
+  const ha = applyHomogeneous(P, va);
+  const hb = applyHomogeneous(P, vb);
+  const wa = ha[3];
+  const wb = hb[3];
+  if (wa <= W_EPS && wb <= W_EPS) return null;
+  let t0 = 0;
+  let t1 = 1;
+  if (wa <= W_EPS) t0 = (W_EPS - wa) / (wb - wa);
+  if (wb <= W_EPS) t1 = (W_EPS - wb) / (wa - wb);
+  if (t1 - t0 < 1e-9) return null;
+  const la = [
+    va[0] + t0 * (vb[0] - va[0]),
+    va[1] + t0 * (vb[1] - va[1]),
+    va[2] + t0 * (vb[2] - va[2]),
+  ];
+  const lb = [
+    va[0] + t1 * (vb[0] - va[0]),
+    va[1] + t1 * (vb[1] - va[1]),
+    va[2] + t1 * (vb[2] - va[2]),
+  ];
+  return { a: screenFromH(applyHomogeneous(P, la)), b: screenFromH(applyHomogeneous(P, lb)) };
+}
+
+function screenLine(seg, color, width, dash) {
+  if (!seg) return;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   if (dash) ctx.setLineDash(dash);
   ctx.beginPath();
-  ctx.moveTo(a.sx, a.sy);
-  ctx.lineTo(b.sx, b.sy);
+  ctx.moveTo(seg.a.sx, seg.a.sy);
+  ctx.lineTo(seg.b.sx, seg.b.sy);
   ctx.stroke();
   ctx.restore();
 }
@@ -126,12 +158,15 @@ function screenLine(a, b, color, width, dash) {
 function drawWorldAxes(P) {
   for (const a of WORLD_AXES) {
     const [dx, dy, dz] = a.dir;
-    const p0 = projectPoint(null, P, [-dx * AXIS_LEN, -dy * AXIS_LEN, -dz * AXIS_LEN]);
-    const p1 = projectPoint(null, P, [dx * AXIS_LEN, dy * AXIS_LEN, dz * AXIS_LEN]);
-    if (p0.clipped || p1.clipped) continue;
-    screenLine(p0, p1, a.color, 1.2);
-    const ux = p1.sx - p0.sx;
-    const uy = p1.sy - p0.sy;
+    const va = toView(null, [-dx * AXIS_LEN, -dy * AXIS_LEN, -dz * AXIS_LEN]);
+    const vb = toView(null, [dx * AXIS_LEN, dy * AXIS_LEN, dz * AXIS_LEN]);
+    const seg = projectSegment(P, va, vb);
+    screenLine(seg, a.color, 1.2);
+    const h1 = applyHomogeneous(P, vb);
+    if (!seg || h1[3] <= W_EPS) continue;
+    const p1 = screenFromH(h1);
+    const ux = seg.b.sx - seg.a.sx;
+    const uy = seg.b.sy - seg.a.sy;
     const len = Math.hypot(ux, uy);
     if (len < 1) continue;
     const nx = ux / len;
@@ -157,21 +192,26 @@ function drawWorldAxes(P) {
 // Ось вращения проходит через центр объекта (точку переноса T) — как в M = T·A·R·S.
 function drawRotationAxis(P) {
   const u = norm(AXIS_PRESETS[st.axisId]);
-  const p0 = projectPoint(null, P, [
-    st.tx - u[0] * AXIS_LEN,
-    st.ty - u[1] * AXIS_LEN,
-    st.tz - u[2] * AXIS_LEN,
+  const c = [st.tx, st.ty, st.tz];
+  const va = toView(null, [
+    c[0] - u[0] * AXIS_LEN,
+    c[1] - u[1] * AXIS_LEN,
+    c[2] - u[2] * AXIS_LEN,
   ]);
-  const p1 = projectPoint(null, P, [
-    st.tx + u[0] * AXIS_LEN,
-    st.ty + u[1] * AXIS_LEN,
-    st.tz + u[2] * AXIS_LEN,
+  const vb = toView(null, [
+    c[0] + u[0] * AXIS_LEN,
+    c[1] + u[1] * AXIS_LEN,
+    c[2] + u[2] * AXIS_LEN,
   ]);
-  screenLine(p0, p1, '#ffd27a', 1.4, [7, 6]);
+  screenLine(projectSegment(P, va, vb), '#ffd27a', 1.4, [7, 6]);
 }
 
 function drawLetter(M, P) {
-  const pts = model.vertices.map((v) => projectPoint(M, P, v));
+  const viewPts = model.vertices.map((v) => toView(M, v));
+  const pts = viewPts.map((v) => {
+    const h = applyHomogeneous(P, v);
+    return { clipped: h[3] <= W_EPS, z: v[2] };
+  });
   anyClipped = pts.some((p) => p.clipped);
 
   let zmin = Infinity;
@@ -187,16 +227,15 @@ function drawLetter(M, P) {
 
   ctx.lineCap = 'round';
   for (const [i, j] of model.edges) {
-    const a = pts[i];
-    const b = pts[j];
-    if (a.clipped || b.clipped) continue;
-    const t = near((a.z + b.z) / 2);
+    const seg = projectSegment(P, viewPts[i], viewPts[j]);
+    if (!seg) continue;
+    const t = near((viewPts[i][2] + viewPts[j][2]) / 2);
     const alpha = 0.3 + 0.7 * t;
     ctx.strokeStyle = `rgba(77, 163, 255, ${alpha.toFixed(3)})`;
     ctx.lineWidth = 1 + t;
     ctx.beginPath();
-    ctx.moveTo(a.sx, a.sy);
-    ctx.lineTo(b.sx, b.sy);
+    ctx.moveTo(seg.a.sx, seg.a.sy);
+    ctx.lineTo(seg.b.sx, seg.b.sy);
     ctx.stroke();
   }
 

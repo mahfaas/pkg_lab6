@@ -229,7 +229,7 @@ th { background: #ececec; font-weight: bold; }
 strong { font-weight: bold; }
 `;
 
-const md = fs.readFileSync(MD, 'utf8');
+const md = fs.readFileSync(MD, 'utf8').replace(/^\uFEFF/, '');
 const body = convert(md);
 const html = `<!DOCTYPE html>
 <html lang="ru">

@@ -231,6 +231,25 @@ ok(closeVec(applyHomogeneous(persp, [4, -3, 0]).slice(0, 2), [4, -3]), 'плос
 ok(Math.abs(applyHomogeneous(persp, [5, 0, 8])[0] / applyHomogeneous(persp, [5, 0, 8])[3]) < 5,
   'перспективное сокращение: дальняя точка ближе к центру');
 
+// вырожденность: при наблюдателе на самой оси Z ось Z проецируется в точку
+{
+  let allCenter = true;
+  for (const z of [-3, 0, 5, 4.7]) {
+    const h = applyHomogeneous(persp, [0, 0, z]);
+    if (Math.abs(h[0]) > 1e-12 || Math.abs(h[1]) > 1e-12) allCenter = false;
+  }
+  ok(allCenter, 'вырожденность: точки (0,0,z) проецируются в (0,0) при любом z');
+
+  const V = chain(rotationX(-20), rotationY(25));
+  const hv = applyHomogeneous(persp, applyPoint(V, [0, 0, 5]));
+  ok(Math.abs(hv[0]) > 1e-6 && Math.abs(hv[1]) > 1e-6,
+    'видовой поворот V = Rx(-20°)·Ry(25°) устраняет вырожденность оси Z');
+
+  const camPos = applyPoint(chain(rotationY(-25), rotationX(20)), [0, 0, -10]);
+  ok(camPos[0] > 0 && camPos[1] > 0 && camPos[2] < 0,
+    'камера V⁻¹·(0,0,-10) сверху-справа-спереди');
+}
+
 // ---------- полный конвейер: численный пример из отчёта ----------
 
 const Mfull = chain(translation(2, 0, 0), rotationZ(90), scaling(1, 0.5, 1));
